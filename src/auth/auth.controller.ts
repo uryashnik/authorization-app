@@ -1,7 +1,8 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { LocalAuthGuard } from './guards/local-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -11,8 +12,11 @@ export class AuthController {
   @ApiOperation({
     summary: 'Login user by email & password',
   })
+  @UseGuards(LocalAuthGuard)
   login(@Body() createAuthDto: CreateAuthDto) {
-    return this.authService.create(createAuthDto);
+    console.log('success');
+    // return this.authService.create(createAuthDto);
+    return {};
   }
 
   @ApiBearerAuth()
@@ -24,5 +28,10 @@ export class AuthController {
   @Post()
   logout() {
     return {};
+  }
+
+  @Post('hash')
+  hash() {
+    return this.authService.createHash();
   }
 }
