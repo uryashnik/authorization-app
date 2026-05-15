@@ -2,12 +2,12 @@
 # Run this first to start the infrastructure services
 version: '3.8'
 
-name: logistic-infrastructure
+name: authorization-app-infrastructure
 services:
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: logistic_postgres
+    container_name: authorization-app_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB_NAME}
@@ -15,16 +15,16 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASS}
       PGDATA: /var/lib/postgresql/data
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - authorization-app-postgres_data:/var/lib/postgresql/data
     ports:
       - '${POSTGRES_PORT}:5432'
     networks:
-      - logistic_network
+      - authorization-app_network
 
 networks:
-  logistic_network:
+  authorization-app_network:
     driver: bridge
 
 volumes:
-  postgres_data:
+  authorization-app-postgres_data:
     driver: local
