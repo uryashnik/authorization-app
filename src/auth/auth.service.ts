@@ -28,23 +28,7 @@ export class AuthService {
     return null;
   }
 
-  async createHash(): Promise<string> {
+  async createHash(password: string): Promise<string> {
     return await bcrypt.hash('12345qwert', 10);
-  }
-
-  findAll() {
-    return `This action returns all auth`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} auth`;
-  }
-
-  update(id: number, updateAuthDto: UpdateAuthDto) {
-    return `This action updates a #${id} auth`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} auth`;
   }
 }

@@ -31,7 +31,7 @@ export class AuthController {
   }
 
   @Post('hash')
-  hash() {
-    return this.authService.createHash();
+  hash(@Body() hashDto: { password: string }) {
+    return this.authService.createHash(hashDto.password);
   }
 }
