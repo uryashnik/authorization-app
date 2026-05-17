@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from '../common/entities/user.entity';
@@ -6,6 +6,9 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { CookieService } from './cookie.service';
+import { Response } from 'express';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -13,6 +16,8 @@ export class AuthService {
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
     private readonly jwtService: JwtService,
+    private readonly cookieService: CookieService,
+    private readonly configService: ConfigService,
   ) {}
 
   public async validateUser(email: string, password: string) {
@@ -31,16 +36,62 @@ export class AuthService {
     return null;
   }
 
-  public login(id: string): { accessToken: string; refreshToken: string } {
+  private createTokens(userId: string, sessionId?: string): {
+    accessToken: string;
+    refreshToken: string;
+  } {
+    const session = sessionId ? sessionId : randomUUID();
     const accessToken = this.jwtService.sign(
-      { sub: id },
+      { sub: userId, session },
       {
-        expiresIn: '60s',
+        expiresIn: `${this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE')}m`,
       },
     );
-    const refreshToken = this.jwtService.sign({ sub: id }, { expiresIn: '1d' });
+    const refreshToken = this.jwtService.sign(
+      { sub: userId, session },
+      {
+        expiresIn: `${this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE')}m`,
+      },
+    );
 
     return { accessToken, refreshToken };
+  }
+
+  public login(userId: string, res: Response) {
+    const tokens = this.createTokens(userId);
+    this.cookieService.setCookie('accessToken', tokens.accessToken, res, {
+      maxAge: this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
+    });
+    this.cookieService.setCookie('refreshToken', tokens.refreshToken, res, {
+      maxAge: this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+    });
+    return tokens;
+  }
+
+  public refresh(userId: string, sessionId: string, token: string, res: Response) {
+    const session = getSession(sessionId);
+
+    if (!session || session.userId !== userId) {
+      return new UnauthorizedException('Invalid session');
+    }
+
+    if (hash(token) !== session.refreshTokenHash) {
+      // 🚨. reuse detected
+      await redis.del(`session:${sid}`);
+      throw new UnauthorizedException('Token reuse detected');
+    }
+
+    const tokens = this.createTokens(userId, sessionId);
+    this.cookieService.setCookie('accessToken', tokens.accessToken, res, {
+      maxAge: this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
+    });
+    this.cookieService.setCookie('refreshToken', tokens.refreshToken, res, {
+      maxAge: this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+    });
+
+    setSession(sessionId, {...session, refreshToken: tokens.refreshToken });
+
+    return tokens;
   }
 
   async createHash(password: string): Promise<string> {

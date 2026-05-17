@@ -6,6 +6,7 @@ import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { AuthRequest } from '../common/types/auth-request.interface';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
+import { JwtPayload } from '../common/types/jwt-payload.interface';
 
 @Controller('auth')
 export class AuthController {
@@ -21,50 +22,16 @@ export class AuthController {
     @Req() req: AuthRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const tokens = this.authService.login(req.user.id);
-    res.cookie('accessToken', tokens.accessToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: '/',
-      // maxAge: 15 * 60 * 1000,
-    });
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: '/',
-      // maxAge: 15 * 60 * 1000,
-    });
-
-    return {
-      message: 'logged in',
-    };
-
+    return this.authService.login(req.user.id, res);
   }
 
   @UseGuards(JwtRefreshGuard)
   @Post('refresh')
-  refresh(@Req() req: AuthRequest, @Res({ passthrough: true }) res: Response,) {
-    const tokens = this.authService.login(req.user.id);
-    res.cookie('accessToken', tokens.accessToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: '/',
-      // maxAge: 15 * 60 * 1000,
-    });
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      path: '/',
-      // maxAge: 15 * 60 * 1000,
-    });
-
-    return {
-      message: 'tokens updated',
-    };
+  refresh(
+    @Req() req: Request & {user: JwtPayload },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.refresh(req.user.sub, req.user.sid, res);
   }
 
   @Post()
