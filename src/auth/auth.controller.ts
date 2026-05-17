@@ -1,8 +1,11 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Req, Res } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import type { Response } from 'express';
 import { CreateAuthDto } from './dto/create-auth.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { LocalAuthGuard } from './guards/local-auth.guard';
+import { AuthRequest } from '../common/types/auth-request.interface';
+import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -13,16 +16,55 @@ export class AuthController {
     summary: 'Login user by email & password',
   })
   @UseGuards(LocalAuthGuard)
-  login(@Body() createAuthDto: CreateAuthDto) {
-    console.log('success');
-    // return this.authService.create(createAuthDto);
-    return {};
+  login(
+    @Body() createAuthDto: CreateAuthDto,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const tokens = this.authService.login(req.user.id);
+    res.cookie('accessToken', tokens.accessToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      // maxAge: 15 * 60 * 1000,
+    });
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      // maxAge: 15 * 60 * 1000,
+    });
+
+    return {
+      message: 'logged in',
+    };
+
   }
 
-  @ApiBearerAuth()
-  @Post()
-  refresh() {
-    return {};
+  @UseGuards(JwtRefreshGuard)
+  @Post('refresh')
+  refresh(@Req() req: AuthRequest, @Res({ passthrough: true }) res: Response,) {
+    const tokens = this.authService.login(req.user.id);
+    res.cookie('accessToken', tokens.accessToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      // maxAge: 15 * 60 * 1000,
+    });
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+      // maxAge: 15 * 60 * 1000,
+    });
+
+    return {
+      message: 'tokens updated',
+    };
   }
 
   @Post()

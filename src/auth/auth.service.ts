@@ -4,15 +4,18 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from '../common/entities/user.entity';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    private readonly jwtService: JwtService,
   ) {}
 
-  async validateUser(email: string, password: string) {
+  public async validateUser(email: string, password: string) {
     const user = await this.userRepository.findOne({ where: { email } });
 
     if (!user) {
@@ -26,6 +29,18 @@ export class AuthService {
     }
 
     return null;
+  }
+
+  public login(id: string): { accessToken: string; refreshToken: string } {
+    const accessToken = this.jwtService.sign(
+      { sub: id },
+      {
+        expiresIn: '60s',
+      },
+    );
+    const refreshToken = this.jwtService.sign({ sub: id }, { expiresIn: '1d' });
+
+    return { accessToken, refreshToken };
   }
 
   async createHash(password: string): Promise<string> {
