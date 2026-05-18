@@ -7,7 +7,7 @@ import { LocalAuthGuard } from './guards/local-auth.guard';
 import { AuthRequest } from '../common/types/auth-request.interface';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { JwtPayload } from '../common/types/jwt-payload.interface';
-
+import { Request } from 'express';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -28,10 +28,15 @@ export class AuthController {
   @UseGuards(JwtRefreshGuard)
   @Post('refresh')
   refresh(
-    @Req() req: Request & {user: JwtPayload },
+    @Req() req: Request & { user: JwtPayload },
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.authService.refresh(req.user.sub, req.user.sid, res);
+    return this.authService.refresh(
+      req.user.sub,
+      req.user.sid,
+      res,
+      req.cookies?.refreshToken,
+    );
   }
 
   @Post()

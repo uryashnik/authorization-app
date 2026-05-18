@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtAccessStrategy } from './strategies/jwt-access.strategy';
 import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
 import { CookieService } from './cookie.service';
+import { RedisModule } from '../common/redis/redis.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { CookieService } from './cookie.service';
       }),
       inject: [ConfigService],
     }),
+    RedisModule.registerAsync(),
   ],
   controllers: [AuthController],
   providers: [

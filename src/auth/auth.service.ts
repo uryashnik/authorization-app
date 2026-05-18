@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from '../common/entities/user.entity';
@@ -9,6 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import { CookieService } from './cookie.service';
 import { Response } from 'express';
 import { randomUUID } from 'crypto';
+import { Redis } from 'ioredis';
 
 @Injectable()
 export class AuthService {
@@ -18,6 +24,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly cookieService: CookieService,
     private readonly configService: ConfigService,
+    @Inject('REDIS_CLIENT') readonly redisClient: Redis,
   ) {}
 
   public async validateUser(email: string, password: string) {
@@ -36,19 +43,22 @@ export class AuthService {
     return null;
   }
 
-  private createTokens(userId: string, sessionId?: string): {
+  private createTokens(
+    userId: string,
+    sessionId?: string,
+  ): {
     accessToken: string;
     refreshToken: string;
   } {
-    const session = sessionId ? sessionId : randomUUID();
+    const sid = sessionId ? sessionId : randomUUID();
     const accessToken = this.jwtService.sign(
-      { sub: userId, session },
+      { sub: userId, sid  },
       {
         expiresIn: `${this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE')}m`,
       },
     );
     const refreshToken = this.jwtService.sign(
-      { sub: userId, session },
+      { sub: userId, sid },
       {
         expiresIn: `${this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE')}m`,
       },
@@ -57,40 +67,62 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  public login(userId: string, res: Response) {
-    const tokens = this.createTokens(userId);
+  public async login(userId: string, res: Response) {
+    const session = randomUUID();
+    const tokens = this.createTokens(userId, session);
     this.cookieService.setCookie('accessToken', tokens.accessToken, res, {
-      maxAge: this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
+      maxAge:
+        this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
     });
     this.cookieService.setCookie('refreshToken', tokens.refreshToken, res, {
-      maxAge: this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+      maxAge:
+        this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
     });
+    await this.redisClient.set(
+      `sess:${session}`,
+      JSON.stringify({ userId, refreshToken: tokens.refreshToken }),
+      'EX',
+      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+    );
     return tokens;
   }
 
-  public refresh(userId: string, sessionId: string, token: string, res: Response) {
-    const session = getSession(sessionId);
-
+  public async refresh(
+    userId: string,
+    sessionId: string,
+    res: Response,
+    token?: string,
+  ) {
+    const data = (await this.redisClient.get(`sess:${sessionId}`)) as string;
+    const session = JSON.parse(data) as {
+      userId: string;
+      refreshToken: string;
+    };
     if (!session || session.userId !== userId) {
-      return new UnauthorizedException('Invalid session');
+      throw new UnauthorizedException('Invalid session');
     }
 
-    if (hash(token) !== session.refreshTokenHash) {
-      // 🚨. reuse detected
-      await redis.del(`session:${sid}`);
+    if (token !== session.refreshToken) {
+      await this.redisClient.del(`sess:${sessionId}`);
       throw new UnauthorizedException('Token reuse detected');
     }
 
     const tokens = this.createTokens(userId, sessionId);
     this.cookieService.setCookie('accessToken', tokens.accessToken, res, {
-      maxAge: this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
+      maxAge:
+        this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
     });
     this.cookieService.setCookie('refreshToken', tokens.refreshToken, res, {
-      maxAge: this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+      maxAge:
+        this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
     });
 
-    setSession(sessionId, {...session, refreshToken: tokens.refreshToken });
-
+    await this.redisClient.set(
+      `sess:${sessionId}`,
+      JSON.stringify({ ...session, refreshToken: tokens.refreshToken }),
+      'EX',
+      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+    );
     return tokens;
   }
 

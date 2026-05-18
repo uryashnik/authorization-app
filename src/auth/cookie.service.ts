@@ -9,11 +9,12 @@ export class CookieService {
 
   constructor(private readonly configService: ConfigService) {
     const isProd = process.env.NODE_ENV === Environment.Production;
+    console.log('isProd: ', isProd);
     this.options = {
       httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'strict' : 'none',
-      path: '/',
+      secure: false,
+      sameSite: 'lax',
+      // path: '/',
     };
   }
 

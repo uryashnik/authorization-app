@@ -24,7 +24,11 @@ async function bootstrap() {
     })
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('swagger/docs', app, document);
+  SwaggerModule.setup('swagger/docs', app, document, {
+    swaggerOptions: {
+      withCredentials: true,
+    },
+  });
 
   await app.listen(configService.get('PORT') as number);
 }

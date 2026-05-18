@@ -17,7 +17,10 @@ export class JwtRefreshStrategy extends PassportStrategy(
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
-        (req: Request) => req.cookies.refreshToken,
+        (req: Request) => {
+          console.log('req.cookies.refreshToken: ', req.cookies.refreshToken);
+          return req.cookies.refreshToken;
+        },
       ]),
       ignoreExpiration: false,
       secretOrKey: configService.getOrThrow('JWT_SECRET_PHRASE'),
