@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { UpdateAuthDto } from './dto/update-auth.dto';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserEntity } from '../common/entities/user.entity';
 import { Repository } from 'typeorm';
@@ -52,7 +46,7 @@ export class AuthService {
   } {
     const sid = sessionId ? sessionId : randomUUID();
     const accessToken = this.jwtService.sign(
-      { sub: userId, sid  },
+      { sub: userId, sid },
       {
         expiresIn: `${this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE')}m`,
       },
@@ -82,7 +76,7 @@ export class AuthService {
       `sess:${session}`,
       JSON.stringify({ userId, refreshToken: tokens.refreshToken }),
       'EX',
-      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60,
     );
     return tokens;
   }
@@ -93,12 +87,16 @@ export class AuthService {
     res: Response,
     token?: string,
   ) {
-    const data = (await this.redisClient.get(`sess:${sessionId}`)) as string;
+    const data = await this.redisClient.get(`sess:${sessionId}`);
+
+    if (!data) {
+      throw new UnauthorizedException('Invalid session');
+    }
     const session = JSON.parse(data) as {
       userId: string;
       refreshToken: string;
     };
-    if (!session || session.userId !== userId) {
+    if (session.userId !== userId) {
       throw new UnauthorizedException('Invalid session');
     }
 
@@ -121,7 +119,7 @@ export class AuthService {
       `sess:${sessionId}`,
       JSON.stringify({ ...session, refreshToken: tokens.refreshToken }),
       'EX',
-      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+      this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60,
     );
     return tokens;
   }
