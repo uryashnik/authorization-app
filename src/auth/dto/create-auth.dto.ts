@@ -10,7 +10,7 @@ export class CreateAuthDto {
   @IsNotEmpty()
   email: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ example: '12345qwert' })
   @IsNotEmpty()
   password: string;
 }

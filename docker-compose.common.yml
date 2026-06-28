@@ -21,10 +21,23 @@ services:
     networks:
       - authorization-app_network
 
+  redis:
+    image: redis:7-alpine
+    container_name: authorization-app_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    networks:
+      - authorization-app_network
+
 networks:
   authorization-app_network:
     driver: bridge
 
 volumes:
   authorization-app-postgres_data:
+    driver: local
+  redis_data:
     driver: local
