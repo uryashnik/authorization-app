@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Req, Res } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Req, Res, Get } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { Response } from 'express';
 import { CreateAuthDto } from './dto/create-auth.dto';
@@ -40,9 +40,14 @@ export class AuthController {
   }
 
   @Post()
-  logout() {
+  logout(@Req() req: Request & { user: JwtPayload }) {
     return {};
   }
+
+  // @Get('profile')
+  // profile() {
+  //   return this.authService.createHash(hashDto.password);
+  // }
 
   @Post('hash')
   hash(@Body() hashDto: { password: string }) {

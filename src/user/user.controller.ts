@@ -24,8 +24,10 @@ export class UserController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAccessGuard)
   findOne(@Param('id') id: string) {
-    return this.userService.findOne(id);
+    // return this.userService.findOne(id);
+    return this.userService.findOne('aff571c0-2df6-4a5c-a4ce-df07ec717142');
   }
 
   @Patch(':id')

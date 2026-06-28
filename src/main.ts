@@ -29,6 +29,10 @@ async function bootstrap() {
       withCredentials: true,
     },
   });
+  app.enableCors({
+    origin: ['http://localhost:3000'],
+    credentials: true,
+  });
 
   await app.listen(configService.get('PORT') as number);
 }
