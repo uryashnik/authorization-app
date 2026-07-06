@@ -1,6 +1,5 @@
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { JwtService } from '@nestjs/jwt';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
@@ -24,12 +23,12 @@ export class JwtAccessStrategy extends PassportStrategy(
     });
   }
 
-  validate({ sub }) {
+  validate({ sub, sid }) {
     const user = this.userService.findOne(sub);
     if (!user) {
       throw new UnauthorizedException('User does not exist');
     }
 
-    return user;
+    return { sid, ...user };
   }
 }

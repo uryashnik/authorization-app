@@ -27,6 +27,20 @@ export class CookieService {
     res.cookie(key, value, { ...this.options, ...options });
   }
 
+  public setAccessToken(token: string, res: Response): void {
+    this.setCookie('accessToken', token, res, {
+      maxAge:
+        this.configService.getOrThrow('JWT_ACCESS_EXPIRE_MINUTE') * 60 * 1000,
+    });
+  }
+
+  public setRefreshToken(token: string, res: Response): void {
+    this.setCookie('refreshToken', token, res, {
+      maxAge:
+        this.configService.getOrThrow('JWT_REFRESH_EXPIRE_MINUTE') * 60 * 1000,
+    });
+  }
+
   public clearCookie(key: string, res: Response) {
     res.clearCookie(key);
   }
