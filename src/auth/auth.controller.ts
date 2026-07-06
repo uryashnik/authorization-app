@@ -1,16 +1,32 @@
-import { Controller, Post, Body, UseGuards, Req, Res, Get } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Req,
+  Res,
+  Get,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type { Response } from 'express';
 import { CreateAuthDto } from './dto/create-auth.dto';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiOperation } from '@nestjs/swagger';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { AuthRequest } from '../common/types/auth-request.interface';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { JwtPayload } from '../common/types/jwt-payload.interface';
 import { Request } from 'express';
+import { JwtAccessGuard } from './guards/jwt-access.guard';
+import { UserEntity } from '../common/entities/user.entity';
+import { CreateUserDto } from '../user/dto/create-user.dto';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  register(@Body() data: CreateUserDto) {
+    return this.authService.register(data);
+  }
 
   @Post('login')
   @ApiOperation({
@@ -39,18 +55,19 @@ export class AuthController {
     );
   }
 
-  @Post()
-  logout(@Req() req: Request & { user: JwtPayload }) {
-    return {};
+  @ApiOperation({
+    summary: 'Logout user',
+  })
+  @UseGuards(JwtAccessGuard)
+  @Post('logout')
+  logout(@Req() req: Request & { user: JwtPayload & {sid: string} }, @Res({ passthrough: true }) res: Response) {
+    return this.authService.logout(req.user.sid, res);
   }
 
-  // @Get('profile')
-  // profile() {
-  //   return this.authService.createHash(hashDto.password);
-  // }
-
-  @Post('hash')
-  hash(@Body() hashDto: { password: string }) {
-    return this.authService.createHash(hashDto.password);
+  @UseGuards(JwtAccessGuard)
+  @Get('profile')
+  profile(@Req() req: Request & { user: UserEntity }) {
+    const { password, ...userData } = req.user;
+    return userData;
   }
 }
